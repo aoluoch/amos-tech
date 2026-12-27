@@ -96,9 +96,12 @@ so a new field added there is editable straight away. Saved edits (table `pages`
 - Forms post to the `submit-form` function, which validates input, traps bots, and allows 5 submissions per
   10 minutes per visitor and 200 per hour in total. Visitors have no direct write access to any table.
 - The build adds a Content-Security-Policy. If you use a new image host, add it in `vite.config.ts`.
-- Set these on your web host, because a page cannot set them for itself:
-  `Content-Security-Policy: frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, and HTTPS with HSTS.
-  The host must also serve `index.html` for unknown paths.
+- `vercel.json` adds the headers a page cannot set for itself, and serves `index.html` for every route.
+
+## Deploying to Vercel
+
+Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` under **Settings > Environment Variables**, then deploy. The
+build stops if the URL is missing. Afterwards, add the live address in Supabase (see Password reset and emails).
 
 ## Backend changes
 
