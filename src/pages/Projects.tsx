@@ -1,38 +1,45 @@
-import { useMemo, useState } from "react";
-import { ContentLoading, LinkCard, SectionHeader } from "../components/ui/Cards";
+import { useState } from "react";
+import { FilterBar } from "../components/ui/FilterBar";
 import { PageHero } from "../components/ui/PageHero";
+import { CTASection, MediaCard } from "../components/ui/Sections";
 import { Seo } from "../components/ui/Seo";
+import { ListState } from "../components/ui/States";
+import { usePage } from "../content/ContentProvider";
 import { useContentfulList } from "../hooks/useContentfulList";
 import { contentful } from "../lib/contentful";
 
 export function Projects() {
-  const { items, loading } = useContentfulList(contentful.projects);
+  const page = usePage("projects");
+  const { items, status, retry } = useContentfulList(contentful.projects);
   const [category, setCategory] = useState("All");
-  const categories = ["All", ...Array.from(new Set(items.map((project) => project.category)))];
-  const filtered = useMemo(() => items.filter((project) => category === "All" || project.category === category), [category, items]);
+  const categories = ["All", ...new Set(items.map((project) => project.category))];
+  const filtered = items.filter((project) => category === "All" || project.category === category);
+
   return (
     <>
-      <Seo title="Projects" description="Websites, apps, and digital systems Amos Tech Solutions has built and launched for clients." />
-      <PageHero eyebrow="Projects" title="Live work for ministries, marketplaces, and community organisations." description="Selected websites and software shipped for clients — from church platforms and e-commerce to a Kenyan car marketplace." variant="projects" />
+      <Seo title="Projects" description={page.description} />
+      <PageHero title={page.title} description={page.description} />
       <section className="section">
         <div className="container">
-          <SectionHeader eyebrow="Selected work" title="Project library" />
-          {loading ? (
-            <ContentLoading />
-          ) : (
-            <>
-              <select className="field mb-8 max-w-xs" value={category} onChange={(event) => setCategory(event.target.value)} aria-label="Filter projects">
-                {categories.map((item) => <option key={item}>{item}</option>)}
-              </select>
-              <div className="grid gap-6 md:grid-cols-2">
-                {filtered.map((project) => (
-                  <LinkCard key={project.slug} to={`/projects/${project.slug}`} title={project.title} description={project.description} image={project.image} meta={`${project.category} • ${project.industry}`} />
-                ))}
-              </div>
-            </>
-          )}
+          <ListState status={status} count={items.length} onRetry={retry} empty="No projects are published yet.">
+            <FilterBar label="Filter projects by category" options={categories} value={category} onChange={setCategory} />
+            <div className="mt-10 grid gap-x-10 gap-y-14 md:grid-cols-2">
+              {filtered.map((project) => (
+                <MediaCard
+                  key={project.slug}
+                  to={`/projects/${project.slug}`}
+                  title={project.title}
+                  description={project.description}
+                  image={project.image}
+                  meta={`${project.category}, ${project.industry}`}
+                  heading="h2"
+                />
+              ))}
+            </div>
+          </ListState>
         </div>
       </section>
+      <CTASection cta={page.cta} />
     </>
   );
 }

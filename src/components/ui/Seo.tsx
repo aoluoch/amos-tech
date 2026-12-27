@@ -1,16 +1,22 @@
 import { useEffect } from "react";
+import { usePage } from "../../content/ContentProvider";
 
-export function Seo({ title, description }: { title: string; description: string }) {
+export function Seo({ title, description, noindex = false }: { title: string; description: string; noindex?: boolean }) {
+  const { brandName } = usePage("site");
+
   useEffect(() => {
-    document.title = `${title} | Amos Tech Solutions`;
-    let tag = document.querySelector('meta[name="description"]');
-    if (!tag) {
-      tag = document.createElement("meta");
-      tag.setAttribute("name", "description");
-      document.head.appendChild(tag);
-    }
-    tag.setAttribute("content", description);
-  }, [description, title]);
+    document.title = title ? `${title} | ${brandName}` : brandName;
+    document.querySelector('meta[name="description"]')?.setAttribute("content", description);
+  }, [brandName, description, title]);
+
+  useEffect(() => {
+    if (!noindex) return;
+    const tag = document.createElement("meta");
+    tag.name = "robots";
+    tag.content = "noindex";
+    document.head.appendChild(tag);
+    return () => tag.remove();
+  }, [noindex]);
 
   return null;
 }

@@ -12,11 +12,8 @@ import {
   Workflow
 } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
+import { supabaseUrl } from "./supabase";
 import type { BlogPost, Event, Project, Service } from "../types/content";
-
-const space = import.meta.env.VITE_CONTENTFUL_SPACE_ID as string | undefined;
-const token = import.meta.env.VITE_CONTENTFUL_DELIVERY_TOKEN as string | undefined;
-const environment = (import.meta.env.VITE_CONTENTFUL_ENVIRONMENT as string | undefined) ?? "master";
 
 type ContentType = "service" | "blogPost" | "event" | "project";
 
@@ -68,28 +65,28 @@ function mapProject(fields: Project): Project {
   };
 }
 
-async function fetchEntries<T>(contentType: ContentType, order?: string): Promise<T[]> {
-  if (!space || !token) return [];
+const requests = new Map<ContentType, Promise<unknown[]>>();
 
-  const url = new URL(`https://cdn.contentful.com/spaces/${space}/environments/${environment}/entries`);
-  url.searchParams.set("access_token", token);
-  url.searchParams.set("content_type", contentType);
-  url.searchParams.set("limit", "100");
-  if (order) url.searchParams.set("order", order);
-
-  try {
-    const response = await fetch(url);
-    if (!response.ok) return [];
-    const json = await response.json();
-    return (json.items ?? []).map((item: { fields: T }) => item.fields).filter(Boolean);
-  } catch {
-    return [];
+/** Loads a collection through the Edge Function that holds the Contentful token. */
+function fetchEntries<T>(contentType: ContentType): Promise<T[]> {
+  let request = requests.get(contentType);
+  if (!request) {
+    request = fetch(`${supabaseUrl}/functions/v1/contentful?type=${contentType}`, {
+      signal: AbortSignal.timeout(15000)
+    }).then(async (response) => {
+      if (!response.ok) throw new Error(`Content request failed (${response.status})`);
+      return ((await response.json()) as { items: unknown[] }).items;
+    });
+    // Forget failures so a retry can succeed.
+    request.catch(() => requests.delete(contentType));
+    requests.set(contentType, request);
   }
+  return request as Promise<T[]>;
 }
 
 export const contentful = {
   services: async () => (await fetchEntries<ContentfulService>("service")).map(mapService),
-  blogPosts: async () => (await fetchEntries<BlogPost>("blogPost", "-fields.publishedAt")).map(mapBlogPost),
+  blogPosts: async () => (await fetchEntries<BlogPost>("blogPost")).map(mapBlogPost),
   events: async () => (await fetchEntries<Event>("event")).map(mapEvent),
   projects: async () => (await fetchEntries<Project>("project")).map(mapProject)
 };

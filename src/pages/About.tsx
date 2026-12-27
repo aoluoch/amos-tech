@@ -1,43 +1,32 @@
-import { CTASection } from "../components/ui/Cards";
 import { PageHero } from "../components/ui/PageHero";
+import { CTASection } from "../components/ui/Sections";
 import { Seo } from "../components/ui/Seo";
-import { useManagedPage } from "../hooks/useManagedPage";
+import { SignalPath } from "../components/ui/SignalPath";
+import { usePage } from "../content/ContentProvider";
 
 export function About() {
-  const { page } = useManagedPage("about");
-  const approach = page.listSections?.[0];
+  const page = usePage("about");
 
   return (
     <>
       <Seo title="About" description={page.description} />
-      <PageHero eyebrow={page.eyebrow} title={page.title} description={page.description} variant="about" />
+      <PageHero title={page.title} description={page.description} />
       <section className="section">
-        <div className="container grid gap-6 md:grid-cols-3">
-          {page.sections.map((section) => (
-            <article className="card p-6" key={section.id}>
-              <h2 className="text-2xl font-extrabold text-brand">{section.title}</h2>
-              <p className="mt-4 leading-7 text-steel">{section.body}</p>
-            </article>
+        <div className="container">
+          {page.sections.map((section, index) => (
+            <div key={index} className="grid gap-3 border-b border-line py-9 first:pt-0 md:grid-cols-[1fr_2fr] md:gap-10">
+              <h2 className="heading">{section.title}</h2>
+              <p className="max-w-[60ch] text-xl leading-relaxed text-steel">{section.body}</p>
+            </div>
           ))}
         </div>
       </section>
-      {approach ? (
-        <section className="section border-t border-ink">
-          <div className="container grid gap-8 lg:grid-cols-2">
-            <div>
-              {approach.eyebrow ? <p className="eyebrow">{approach.eyebrow}</p> : null}
-              <h2 className="heading mt-3">{approach.title}</h2>
-            </div>
-            <div className="grid gap-4">
-              {approach.items.map((text) => (
-                <p key={text} className="card p-5 leading-7 text-steel">
-                  {text}
-                </p>
-              ))}
-            </div>
-          </div>
-        </section>
-      ) : null}
+      <section className="section on-dark bg-ink text-white">
+        <div className="container grid gap-10 lg:grid-cols-[1fr_1.3fr] lg:gap-20">
+          <h2 className="heading">{page.approach.title}</h2>
+          <SignalPath dark steps={page.approach.points.map((point) => <p className="text-lg leading-relaxed">{point}</p>)} />
+        </div>
+      </section>
       <CTASection cta={page.cta} />
     </>
   );

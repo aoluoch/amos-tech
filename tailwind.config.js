@@ -4,19 +4,19 @@ export default {
   theme: {
     extend: {
       colors: {
-        paper: "#fafafa",
+        paper: "#f7fafa",
+        surface: "#ffffff",
         ink: "#061826",
         brand: "#0b4778",
         teal: "#75d7cf",
-        steel: "#5f7180",
-        ash: "#d9e2e8"
+        mist: "#e3f4f2",
+        steel: "#4b5f6e",
+        line: "#d2dde2",
+        danger: "#a3271f"
       },
       fontFamily: {
-        sans: ["Poppins", "Inter", "ui-sans-serif", "system-ui", "sans-serif"],
-        mono: ["Geist Mono", "JetBrains Mono", "ui-monospace", "monospace"]
-      },
-      boxShadow: {
-        hard: "5px 5px 0 #061826"
+        sans: ["Geist Variable", "ui-sans-serif", "system-ui", "sans-serif"],
+        mono: ["Geist Mono Variable", "ui-monospace", "monospace"]
       }
     }
   },

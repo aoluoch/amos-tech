@@ -1,110 +1,108 @@
 # Amos Tech Solutions
 
-Marketing website and secure admin for **Amos Tech Solutions** — websites, apps, software, AI workflows, automation, and creative digital services.
+Marketing website and admin for **Amos Tech Solutions**.
 
 ## Stack
 
-- **Frontend:** React, TypeScript, Vite, Tailwind CSS, React Router
-- **Managed pages & forms:** Appwrite (Auth + TablesDB)
-- **Content collections:** Contentful (Services, Blog, Projects, Events)
-
-## Features
-
-- Public site pages with Appwrite-managed copy for Home, About, Contact, Technologies, Request Quote, and shared site/footer content
-- Contentful-backed Services, Blog, Projects, and Events
-- Secure `/admin` area with email/password auth
-- Admin page editor with realtime updates
-- Categorized form inbox for Contact and Quote submissions
-- 3-minute admin inactivity timeout (automatic logout)
-- Favicon generated from the project logo
+- **Frontend:** React, TypeScript, Vite, Tailwind CSS, React Router, GSAP
+- **Site copy, forms, admin sign-in:** Supabase (project `ATS`, ref `lxunsdgbgljukbciafhe`)
+- **Services, blog, projects, events:** Contentful, read through a Supabase Edge Function
 
 ## Getting started
 
-### 1. Install
-
 ```bash
 npm install
-```
-
-### 2. Environment
-
-Copy `.env.example` to `.env` and fill in values:
-
-```bash
-cp .env.example .env
-```
-
-Required Appwrite values:
-
-- `VITE_APPWRITE_ENDPOINT`
-- `VITE_APPWRITE_PROJECT_ID`
-- `VITE_APPWRITE_DATABASE_ID`
-- `VITE_APPWRITE_PAGES_TABLE_ID`
-- `VITE_APPWRITE_CONTACT_TABLE_ID`
-- `VITE_APPWRITE_QUOTE_TABLE_ID`
-
-Required Contentful values (Services, Blog, Projects, and Events have no local fallback after publish):
-
-- `VITE_CONTENTFUL_SPACE_ID`
-- `VITE_CONTENTFUL_DELIVERY_TOKEN`
-- `VITE_CONTENTFUL_ENVIRONMENT`
-
-### 3. Run
-
-```bash
+cp .env.example .env   # add the publishable key from Supabase > Settings > API Keys
 npm run dev
 ```
 
-Build for production:
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Local dev server (this computer only) |
+| `npm test` | Unit tests |
+| `npm run build` | Type check and production build |
+| `npm run preview` | Serve the production build |
+
+## Secrets
+
+Anything prefixed `VITE_` is public: it is compiled into the site. The Contentful token is a secret of the
+Edge Functions. Put the values in `supabase/functions/.env` (gitignored, see `.env.example` beside it), then run:
 
 ```bash
-npm run build
-npm run preview
+npx supabase@3.8.0 login
+npx supabase@3.8.0 secrets set --env-file supabase/functions/.env --remote=lxunsdgbgljukbciafhe
 ```
+
+Until these are set, services, blog, projects and events show "This content could not be loaded."
 
 ## Admin access
 
-- Route: `/admin` (not linked in the public navbar/footer)
-- Auth: Appwrite email/password
-- Authorization: user must be in `VITE_ADMIN_ALLOWED_EMAILS` **and** have the Appwrite `admin` label
-- Project user limit is set to `1` to block additional public signups
-- Failed logins use a generic error and temporary lockout after repeated attempts
-- Inactivity: signed-out automatically after **3 minutes** without activity
-- Use **Pages** to edit managed site content
-- Use **Messages** to review Contact and Quote submissions
+The admin is at `/admin` and is not linked from the site. To add an administrator:
 
-## Content ownership
+1. In the Supabase dashboard, open **Authentication > Users > Add user** and create the account.
+2. Open the **SQL editor** and run, with that email address:
 
-| Area | Source |
-| --- | --- |
-| Home, About, Contact, Technologies, Quote, Site/Footer/CTA | Appwrite |
-| Services, Blog, Projects, Events | Contentful |
-| Contact form submissions | Appwrite `contact_messages` |
-| Quote form submissions | Appwrite `quote_requests` |
-
-## Project structure
-
-```text
-src/
-  components/   UI, layout, admin inbox
-  data/         Appwrite page seeds
-  hooks/        Auth and content hooks
-  lib/          Appwrite + Contentful clients
-  pages/        Public pages + Admin
-public/         Logo, favicon, static assets
+```sql
+insert into private.admins (user_id)
+select id from auth.users where email = 'you@example.com';
 ```
 
-## Scripts
+To remove one: `delete from private.admins where user_id = (select id from auth.users where email = '...');`
 
-| Command | Description |
+Also turn off **Authentication > Sign In / Providers > Allow new users to sign up**. An account without a row in
+`private.admins` can do nothing, but there is no reason to accept sign-ups.
+
+Sessions end when the tab closes, or after 3 minutes without activity.
+
+## Password reset and emails
+
+"Forgot password?" on `/admin` calls the `request-password-reset` function, which emails a link only to addresses in
+`private.admins`. Everyone sees the same reply, so it does not reveal who the admins are.
+
+Set up once in the Supabase dashboard:
+
+1. **Authentication > URL Configuration**: set **Site URL** to the live address (`http://localhost:5173` until then) and
+   add these **Redirect URLs**: `http://localhost:5173/admin/reset-password` and
+   `https://your-domain/admin/reset-password`. Avoid wildcards.
+2. **Authentication > Emails > SMTP Settings**: connect an email sender. The built-in one is for testing only, and
+   newer free-plan projects cannot change templates while using it.
+3. **Authentication > Emails**: paste in the templates. Turn off link tracking at your email provider.
+
+| File in `supabase/templates` | Supabase template | Subject |
+| --- | --- | --- |
+| `reset-password.html` | Reset password | Reset your Amos Tech Solutions password |
+| `invite.html` | Invite user | You have been invited to manage the Amos Tech Solutions website |
+| `password-changed.html` | Password changed (turn this notification on) | Your Amos Tech Solutions password was changed |
+
+Reset works with Supabase's default email too. When inviting someone, add them to `private.admins` before they open
+the link.
+
+## Where content lives
+
+| Area | Edited in |
 | --- | --- |
-| `npm run dev` | Start local Vite server |
-| `npm run build` | Typecheck and production build |
-| `npm run preview` | Preview the production build |
+| Menu, footer, announcement bar, contact details, social links | Admin > Menu, footer and contact |
+| Headings, copy, buttons and calls to action on every page | Admin > that page |
+| Services, blog posts, projects, events | Contentful |
+| Contact and quote submissions | Admin > Messages |
 
-## Notes
+`src/content/defaults.ts` defines every editable field and its starting text. The admin editor is generated from it,
+so a new field added there is editable straight away. Saved edits (table `pages`) override the defaults.
 
-- Do not commit `.env` (it is gitignored).
-- Keep admin passwords out of `VITE_` variables so they are never bundled into the client.
-- Register production hostnames as Appwrite web platforms before deploying auth to a live domain.
-# amos-tech
+## Security model
+
+- Row level security decides access. The browser only holds the publishable key.
+- Visitors can read `pages` and nothing else. Only users listed in `private.admins` can edit pages or read messages.
+- Forms post to the `submit-form` function, which validates input, traps bots, and allows 5 submissions per
+  10 minutes per visitor and 200 per hour in total. Visitors have no direct write access to any table.
+- The build adds a Content-Security-Policy. If you use a new image host, add it in `vite.config.ts`.
+- `vercel.json` adds the headers a page cannot set for itself, and serves `index.html` for every route.
+
+## Deploying to Vercel
+
+Add `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` under **Settings > Environment Variables**, then deploy. The
+build stops if the URL is missing. Afterwards, add the live address in Supabase (see Password reset and emails).
+
+## Backend changes
+
+Migrations are in `supabase/migrations` and functions in `supabase/functions`. The deployed versions match these files.

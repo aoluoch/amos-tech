@@ -1,21 +1,21 @@
-import { Link } from "react-router-dom";
+import { PageHero } from "../components/ui/PageHero";
 import { Seo } from "../components/ui/Seo";
+import { SmartLink } from "../components/ui/SmartLink";
+import { usePage } from "../content/ContentProvider";
 
 export function NotFound() {
+  const page = usePage("notFound");
   return (
     <>
-      <Seo title="Page Not Found" description="The requested Amos Tech Solutions page could not be found." />
-      <section className="section">
-        <div className="container card max-w-3xl p-10 text-center">
-          <p className="eyebrow">404</p>
-          <h1 className="heading mt-3">This route is not connected.</h1>
-          <p className="lede mt-4">Head back to the homepage or explore the services catalog.</p>
-          <div className="mt-8 flex justify-center gap-3">
-            <Link className="btn btn-primary" to="/">Home</Link>
-            <Link className="btn btn-secondary" to="/services">Services</Link>
-          </div>
-        </div>
-      </section>
+      <Seo title="Page not found" description={page.description} noindex />
+      <PageHero title={page.title} description={page.description}>
+        <SmartLink className="btn btn-primary" to={page.primaryButton.link}>
+          {page.primaryButton.label}
+        </SmartLink>
+        <SmartLink className="btn" to={page.secondaryButton.link}>
+          {page.secondaryButton.label}
+        </SmartLink>
+      </PageHero>
     </>
   );
 }

@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
-import { Archive, CheckCheck, Inbox, Trash2 } from "lucide-react";
+import { Archive, CheckCheck, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
 import {
   deleteMessage,
-  formsConfigured,
   listContactMessages,
   listQuoteRequests,
   subscribeToFormMessages,
@@ -10,135 +9,151 @@ import {
 } from "../../lib/forms";
 import type { ContactMessage, FormInboxKind, MessageStatus, QuoteRequest } from "../../types/forms";
 
-type InboxTab = FormInboxKind;
-
-function formatDate(value: string) {
-  return new Date(value).toLocaleString();
-}
+const STATUS_LABEL: Record<MessageStatus, string> = { new: "New", read: "Read", archived: "Archived" };
+const formatTime = (value: string) => new Date(value).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
 
 export function AdminMessages() {
-  const [tab, setTab] = useState<InboxTab>("contact");
+  const [tab, setTab] = useState<FormInboxKind>("contact");
   const [contacts, setContacts] = useState<ContactMessage[]>([]);
   const [quotes, setQuotes] = useState<QuoteRequest[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [status, setStatus] = useState("Ready");
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
-  async function refresh() {
-    setLoading(true);
+  const refresh = useCallback(async () => {
     try {
       const [nextContacts, nextQuotes] = await Promise.all([listContactMessages(), listQuoteRequests()]);
       setContacts(nextContacts);
       setQuotes(nextQuotes);
-      setStatus(formsConfigured ? "Inbox synced" : "Form tables are not configured");
+      setError("");
     } catch (err) {
-      setStatus(err instanceof Error ? err.message : "Unable to load messages");
+      console.error(err);
+      setError("Messages could not be loaded.");
     } finally {
       setLoading(false);
     }
-  }
-
-  useEffect(() => {
-    refresh();
-    const unsubContact = subscribeToFormMessages("contact", () => {
-      listContactMessages().then(setContacts).catch(() => undefined);
-    });
-    const unsubQuote = subscribeToFormMessages("quote", () => {
-      listQuoteRequests().then(setQuotes).catch(() => undefined);
-    });
-    return () => {
-      unsubContact();
-      unsubQuote();
-    };
   }, []);
 
-  const items = tab === "contact" ? contacts : quotes;
-  const selected =
-    tab === "contact"
-      ? contacts.find((item) => item.$id === selectedId) ?? contacts[0] ?? null
-      : quotes.find((item) => item.$id === selectedId) ?? quotes[0] ?? null;
+  useEffect(() => {
+    void refresh();
+    return subscribeToFormMessages(() => void refresh());
+  }, [refresh]);
 
-  async function setMessageStatus(nextStatus: MessageStatus) {
-    if (!selected) return;
-    await updateMessageStatus(tab, selected.$id, nextStatus);
-    await refresh();
-    setSelectedId(selected.$id);
+  const items: (ContactMessage | QuoteRequest)[] = tab === "contact" ? contacts : quotes;
+  const selected = items.find((item) => item.id === selectedId) ?? null;
+
+  async function run(action: () => Promise<void>, failure: string) {
+    try {
+      await action();
+      await refresh();
+    } catch (err) {
+      console.error(err);
+      setError(failure);
+    }
   }
 
-  async function removeSelected() {
-    if (!selected) return;
-    await deleteMessage(tab, selected.$id);
-    setSelectedId(null);
-    await refresh();
+  function remove(item: ContactMessage | QuoteRequest) {
+    if (!window.confirm(`Delete the message from ${item.name}? This cannot be undone.`)) return;
+    void run(() => deleteMessage(tab, item.id), "The message could not be deleted.");
   }
+
+  const tabs: { kind: FormInboxKind; label: string; unread: number }[] = [
+    { kind: "contact", label: "Contact", unread: contacts.filter((item) => item.status === "new").length },
+    { kind: "quote", label: "Quote requests", unread: quotes.filter((item) => item.status === "new").length }
+  ];
 
   return (
-    <div className="grid gap-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h2 className="text-2xl font-extrabold">Form messages</h2>
-          <p className="mt-2 max-w-2xl text-steel">
-            Contact and quote submissions are stored in separate Appwrite tables so you can review them by category.
-          </p>
+    <div className="py-6">
+      <h1 className="text-2xl font-semibold tracking-tight">Messages</h1>
+      <div className="mt-5 flex flex-wrap gap-2" role="group" aria-label="Message type">
+        {tabs.map(({ kind, label, unread }) => (
+          <button
+            key={kind}
+            type="button"
+            aria-pressed={tab === kind}
+            className="btn aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-white"
+            onClick={() => {
+              setTab(kind);
+              setSelectedId(null);
+            }}
+          >
+            {label}
+            {unread ? <span className="rounded bg-teal px-1.5 text-sm text-ink">{unread} new</span> : null}
+          </button>
+        ))}
+      </div>
+
+      {error ? (
+        <div role="alert" className="mt-5 flex flex-wrap items-center gap-4 rounded-md border border-danger p-4 text-danger">
+          {error}
+          <button className="btn" type="button" onClick={() => void refresh()}>
+            Refresh
+          </button>
         </div>
-        <span className="badge gap-2">
-          <Inbox size={14} /> {status}
-        </span>
-      </div>
+      ) : null}
 
-      <div className="flex flex-wrap gap-2">
-        <button className={`btn ${tab === "contact" ? "btn-secondary" : ""}`} type="button" onClick={() => { setTab("contact"); setSelectedId(null); }}>
-          Contact ({contacts.length})
-        </button>
-        <button className={`btn ${tab === "quote" ? "btn-secondary" : ""}`} type="button" onClick={() => { setTab("quote"); setSelectedId(null); }}>
-          Quote requests ({quotes.length})
-        </button>
-        <button className="btn" type="button" onClick={() => refresh()}>
-          Refresh
-        </button>
-      </div>
+      <div className="mt-6 grid gap-6 xl:grid-cols-[22rem_1fr]">
+        <div className="panel max-h-[70vh] self-start overflow-auto">
+          {loading ? <div className="skeleton m-4 h-24" role="status" aria-label="Loading messages" /> : null}
+          {!loading && !error && items.length === 0 ? <p className="p-5 text-steel">No messages yet.</p> : null}
+          <ul>
+            {items.map((item) => (
+              <li key={item.id} className="border-b border-line last:border-0">
+                <button
+                  type="button"
+                  aria-pressed={selected?.id === item.id}
+                  className="w-full px-4 py-3.5 text-left -outline-offset-2 hover:bg-mist aria-pressed:bg-mist"
+                  onClick={() => setSelectedId(item.id)}
+                >
+                  <span className="flex items-baseline justify-between gap-3">
+                    <span className={`truncate ${item.status === "new" ? "font-semibold" : ""}`}>{item.name}</span>
+                    <span className={`shrink-0 text-sm ${item.status === "new" ? "font-semibold text-brand" : "text-steel"}`}>
+                      {STATUS_LABEL[item.status]}
+                    </span>
+                  </span>
+                  <span className="mt-0.5 block truncate text-sm text-steel">
+                    {"message" in item ? item.message : item.project_description}
+                  </span>
+                  <span className="mt-0.5 block text-sm text-steel">{formatTime(item.created_at)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
 
-      <div className="grid gap-6 lg:grid-cols-[320px_1fr]">
-        <aside className="card grid max-h-[70vh] gap-2 overflow-auto p-3">
-          {loading ? <p className="p-3 text-sm text-steel">Loading messages...</p> : null}
-          {!loading && items.length === 0 ? <p className="p-3 text-sm text-steel">No messages in this category yet.</p> : null}
-          {items.map((item) => {
-            const active = (selected?.$id ?? "") === item.$id;
-            return (
-              <button
-                key={item.$id}
-                type="button"
-                className={`rounded-md border border-ink p-3 text-left ${active ? "bg-teal/50" : "bg-paper"}`}
-                onClick={() => setSelectedId(item.$id)}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <p className="font-extrabold">{item.name}</p>
-                  <span className="badge">{item.status}</span>
-                </div>
-                <p className="mt-1 text-sm text-steel">{item.email}</p>
-                <p className="mt-2 font-mono text-xs text-steel">{formatDate(item.$createdAt)}</p>
-              </button>
-            );
-          })}
-        </aside>
-
-        <div className="card p-6">
+        <div className="panel self-start p-5 md:p-7">
           {!selected ? (
-            <p className="text-steel">Select a message to review the full submission.</p>
-          ) : tab === "contact" ? (
-            <ContactDetail
-              message={selected as ContactMessage}
-              onMarkRead={() => setMessageStatus("read")}
-              onArchive={() => setMessageStatus("archived")}
-              onDelete={removeSelected}
-            />
+            <p className="text-steel">Choose a message to read it.</p>
           ) : (
-            <QuoteDetail
-              message={selected as QuoteRequest}
-              onMarkRead={() => setMessageStatus("read")}
-              onArchive={() => setMessageStatus("archived")}
-              onDelete={removeSelected}
-            />
+            <>
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="min-w-0">
+                  <h2 className="break-words text-xl font-semibold">{selected.name}</h2>
+                  <p className="text-steel">{formatTime(selected.created_at)}</p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  {(["read", "archived"] as const)
+                    .filter((status) => status !== selected.status)
+                    .map((status) => (
+                      <button
+                        key={status}
+                        className="btn"
+                        type="button"
+                        onClick={() =>
+                          void run(() => updateMessageStatus(tab, selected.id, status), "The message could not be updated.")
+                        }
+                      >
+                        {status === "read" ? <CheckCheck size={16} aria-hidden="true" /> : <Archive size={16} aria-hidden="true" />}
+                        {status === "read" ? "Mark as read" : "Archive"}
+                      </button>
+                    ))}
+                  <button className="btn btn-danger" type="button" onClick={() => remove(selected)}>
+                    <Trash2 size={16} aria-hidden="true" /> Delete
+                  </button>
+                </div>
+              </div>
+              <MessageDetails message={selected} />
+            </>
           )}
         </div>
       </div>
@@ -146,104 +161,38 @@ export function AdminMessages() {
   );
 }
 
-function MessageActions({
-  onMarkRead,
-  onArchive,
-  onDelete
-}: {
-  onMarkRead: () => void;
-  onArchive: () => void;
-  onDelete: () => void;
-}) {
+/** Submitted values are untrusted, so they are always shown as plain text, never as links. */
+function MessageDetails({ message }: { message: ContactMessage | QuoteRequest }) {
+  const rows: [string, string][] =
+    "message" in message
+      ? [
+          ["Email", message.email],
+          ["Phone", message.phone],
+          ["Message", message.message]
+        ]
+      : [
+          ["Email", message.email],
+          ["Phone", message.phone],
+          ["Company", message.company],
+          ["Prefers", message.contact_method],
+          ["Services", message.services.join(", ")],
+          ["Project type", message.project_type],
+          ["Timeline", message.timeline],
+          ["Existing site", message.existing_url],
+          ["Description", message.project_description],
+          ["Features", message.desired_features],
+          ["Anything else", message.additional_info]
+        ];
   return (
-    <div className="flex flex-wrap gap-2">
-      <button className="btn" type="button" onClick={onMarkRead}>
-        <CheckCheck size={16} /> Mark read
-      </button>
-      <button className="btn" type="button" onClick={onArchive}>
-        <Archive size={16} /> Archive
-      </button>
-      <button className="btn" type="button" onClick={onDelete}>
-        <Trash2 size={16} /> Delete
-      </button>
-    </div>
-  );
-}
-
-function ContactDetail({
-  message,
-  onMarkRead,
-  onArchive,
-  onDelete
-}: {
-  message: ContactMessage;
-  onMarkRead: () => void;
-  onArchive: () => void;
-  onDelete: () => void;
-}) {
-  return (
-    <div className="grid gap-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="eyebrow">Contact message</p>
-          <h3 className="mt-2 text-2xl font-extrabold">{message.name}</h3>
-          <p className="mt-1 text-steel">{message.email}</p>
-          <p className="mt-1 text-steel">{message.phone || "No phone provided"}</p>
-          <p className="mt-2 font-mono text-xs text-steel">{formatDate(message.$createdAt)}</p>
-        </div>
-        <MessageActions onMarkRead={onMarkRead} onArchive={onArchive} onDelete={onDelete} />
-      </div>
-      <div className="rounded-md border border-ink p-4">
-        <p className="font-bold">Message</p>
-        <p className="mt-3 whitespace-pre-wrap leading-7 text-steel">{message.message}</p>
-      </div>
-    </div>
-  );
-}
-
-function QuoteDetail({
-  message,
-  onMarkRead,
-  onArchive,
-  onDelete
-}: {
-  message: QuoteRequest;
-  onMarkRead: () => void;
-  onArchive: () => void;
-  onDelete: () => void;
-}) {
-  return (
-    <div className="grid gap-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="eyebrow">Quote request</p>
-          <h3 className="mt-2 text-2xl font-extrabold">{message.name}</h3>
-          <p className="mt-1 text-steel">{message.email}</p>
-          <p className="mt-2 font-mono text-xs text-steel">{formatDate(message.$createdAt)}</p>
-        </div>
-        <MessageActions onMarkRead={onMarkRead} onArchive={onArchive} onDelete={onDelete} />
-      </div>
-      <div className="grid gap-3 md:grid-cols-2">
-        <Detail label="Phone" value={message.phone || "—"} />
-        <Detail label="Company" value={message.company || "—"} />
-        <Detail label="Project type" value={message.projectType || "—"} />
-        <Detail label="Timeline" value={message.timeline || "—"} />
-        <Detail label="Contact method" value={message.contactMethod || "—"} />
-        <Detail label="Existing URL" value={message.existingUrl || "—"} />
-      </div>
-      <Detail label="Services" value={message.services.length ? message.services.join(", ") : "—"} />
-      <Detail label="Project description" value={message.projectDescription || "—"} multiline />
-      <Detail label="Desired features" value={message.desiredFeatures || "—"} multiline />
-      <Detail label="Additional information" value={message.additionalInfo || "—"} multiline />
-    </div>
-  );
-}
-
-function Detail({ label, value, multiline = false }: { label: string; value: string; multiline?: boolean }) {
-  return (
-    <div className="rounded-md border border-ink p-4">
-      <p className="font-bold">{label}</p>
-      <p className={`mt-2 text-steel ${multiline ? "whitespace-pre-wrap leading-7" : ""}`}>{value}</p>
-    </div>
+    <dl className="mt-6 border-t border-line">
+      {rows
+        .filter(([, value]) => value)
+        .map(([label, value]) => (
+          <div key={label} className="grid gap-1 border-b border-line py-3.5 sm:grid-cols-[8rem_1fr]">
+            <dt className="text-steel">{label}</dt>
+            <dd className="min-w-0 whitespace-pre-wrap break-words leading-relaxed">{value}</dd>
+          </div>
+        ))}
+    </dl>
   );
 }

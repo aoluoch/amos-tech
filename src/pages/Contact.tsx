@@ -1,123 +1,89 @@
-import { FormEvent, useState } from "react";
-import { Mail, MapPin, Phone } from "lucide-react";
-import { CTASection } from "../components/ui/Cards";
-import { FormLabel } from "../components/ui/FormLabel";
+import { Honeypot, TextArea, TextField } from "../components/ui/Field";
+import { FormError, FormSuccess } from "../components/ui/FormFeedback";
 import { PageHero } from "../components/ui/PageHero";
+import { FaqList, SectionHeader } from "../components/ui/Sections";
 import { Seo } from "../components/ui/Seo";
-import { useManagedPage } from "../hooks/useManagedPage";
-import { submitContactMessage } from "../lib/forms";
+import { SmartLink } from "../components/ui/SmartLink";
+import { usePage } from "../content/ContentProvider";
+import { text, useFormSubmit } from "../hooks/useFormSubmit";
+import { submitForm } from "../lib/forms";
 
 export function Contact() {
-  const { page } = useManagedPage("contact");
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [phone, setPhone] = useState("");
-  const [message, setMessage] = useState("");
-  const [status, setStatus] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    setStatus("");
-    setSubmitting(true);
-    try {
-      await submitContactMessage({ name, email, phone, message });
-      setName("");
-      setEmail("");
-      setPhone("");
-      setMessage("");
-      setStatus("Message sent. We will get back to you soon.");
-    } catch (err) {
-      setStatus(err instanceof Error ? err.message : "Unable to send message.");
-    } finally {
-      setSubmitting(false);
-    }
-  }
+  const page = usePage("contact");
+  const { contactEmail, contactPhone } = usePage("site");
+  const { state, error, onSubmit } = useFormSubmit((form) =>
+    submitForm(
+      {
+        kind: "contact",
+        data: {
+          name: text(form, "name"),
+          email: text(form, "email"),
+          phone: text(form, "phone"),
+          message: text(form, "message")
+        }
+      },
+      text(form, "website")
+    )
+  );
 
   return (
     <>
       <Seo title="Contact" description={page.description} />
-      <PageHero
-        eyebrow={page.eyebrow}
-        title={page.title}
-        description={page.description}
-        variant="contact"
-      />
+      <PageHero title={page.title} description={page.description} />
       <section className="section">
-        <div className="container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
-          <div className="grid gap-4">
-            {page.sections.map((section) => (
-              <div className="card p-6" key={section.id}>
-                {section.id === "email" && <Mail className="mb-4 text-brand" />}
-                {section.id === "phone" && <Phone className="mb-4 text-brand" />}
-                {section.id === "location" && <MapPin className="mb-4 text-brand" />}
-                <h2 className="text-xl font-extrabold">{section.title}</h2>
-                <p className="mt-2 leading-7 text-steel">{section.body}</p>
+        <div className="container grid gap-12 lg:grid-cols-[1fr_1.5fr] lg:gap-20">
+          <div className="grid content-start gap-8">
+            {contactEmail ? (
+              <div>
+                <h2 className="subheading">{page.emailTitle}</h2>
+                <SmartLink className="text-link break-all text-lg" to={`mailto:${contactEmail}`}>
+                  {contactEmail}
+                </SmartLink>
+              </div>
+            ) : null}
+            {contactPhone ? (
+              <div>
+                <h2 className="subheading">{page.phoneTitle}</h2>
+                <SmartLink className="text-link text-lg" to={`tel:${contactPhone.replace(/\s+/g, "")}`}>
+                  {contactPhone}
+                </SmartLink>
+              </div>
+            ) : null}
+            {page.details.map((detail, index) => (
+              <div key={index}>
+                <h2 className="subheading">{detail.title}</h2>
+                <p className="mt-2 leading-relaxed text-steel">{detail.body}</p>
               </div>
             ))}
           </div>
-          <form className="card grid gap-4 p-6" onSubmit={onSubmit}>
-            <div>
-              <FormLabel required>Full name</FormLabel>
-              <input
-                className="field mt-2"
-                required
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </div>
-            <div>
-              <FormLabel required>Email</FormLabel>
-              <input
-                className="field mt-2"
-                type="email"
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </div>
-            <div>
-              <FormLabel required>Phone number</FormLabel>
-              <input
-                className="field mt-2"
-                type="tel"
-                required
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
-              />
-            </div>
-            <div>
-              <FormLabel required>Message</FormLabel>
-              <textarea
-                className="field mt-2 min-h-36"
-                required
-                value={message}
-                onChange={(event) => setMessage(event.target.value)}
-              />
-            </div>
-            <p className="text-sm text-steel">
-              Fields marked with <span className="font-bold text-brand">*</span> are required.
-            </p>
-            <button className="btn btn-primary justify-self-start" type="submit" disabled={submitting}>
-              {submitting ? "Sending..." : "Send Message"}
-            </button>
-            {status ? <p className="text-sm font-semibold text-steel">{status}</p> : null}
-          </form>
+          {state === "sent" ? (
+            <FormSuccess title={page.form.successTitle} body={page.form.successBody} />
+          ) : (
+            <form className="panel grid gap-5 p-6 md:p-8" onSubmit={onSubmit}>
+              <h2 className="heading">{page.form.title}</h2>
+              <TextField label="Full name" name="name" autoComplete="name" maxLength={120} required />
+              <div className="grid gap-5 sm:grid-cols-2">
+                <TextField label="Email" name="email" type="email" autoComplete="email" maxLength={254} required />
+                <TextField label="Phone number" name="phone" type="tel" autoComplete="tel" maxLength={40} required />
+              </div>
+              <TextArea label="Message" name="message" maxLength={5000} rows={6} required />
+              <Honeypot />
+              <FormError message={error} />
+              <button className="btn btn-primary justify-self-start" type="submit" disabled={state === "sending"}>
+                {state === "sending" ? "Sending..." : page.form.buttonLabel}
+              </button>
+            </form>
+          )}
         </div>
       </section>
-      {page.faqs?.length ? (
-        <section className="section border-t border-ink">
-          <div className="container grid gap-4 md:grid-cols-3">
-            {page.faqs.map((faq) => (
-              <article className="card p-6" key={faq.question}>
-                <h2 className="font-extrabold">{faq.question}</h2>
-                <p className="mt-3 text-sm leading-7 text-steel">{faq.answer}</p>
-              </article>
-            ))}
+      {page.faqs.length ? (
+        <section className="section border-t border-line bg-surface">
+          <div className="container">
+            <SectionHeader title={page.faqsTitle} />
+            <FaqList faqs={page.faqs} />
           </div>
         </section>
       ) : null}
-      <CTASection cta={page.cta} />
     </>
   );
 }

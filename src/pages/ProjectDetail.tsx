@@ -1,88 +1,137 @@
-import { Link, useParams } from "react-router-dom";
-import { ContentLoading, CTASection, SectionHeader } from "../components/ui/Cards";
+import { ArrowUpRight, Check } from "lucide-react";
+import { DetailGate } from "../components/ui/DetailGate";
 import { PageHero } from "../components/ui/PageHero";
+import { CTASection, MediaCard, SectionHeader } from "../components/ui/Sections";
 import { Seo } from "../components/ui/Seo";
-import { useContentfulList } from "../hooks/useContentfulList";
+import { SmartLink } from "../components/ui/SmartLink";
+import { usePage } from "../content/ContentProvider";
 import { contentful } from "../lib/contentful";
-import { NotFound } from "./NotFound";
+import { sizedImage } from "../lib/url";
+import type { Project } from "../types/content";
 
 export function ProjectDetail() {
-  const { slug } = useParams();
-  const { items, loading } = useContentfulList(contentful.projects);
+  return (
+    <DetailGate loader={contentful.projects}>
+      {(project, all) => (
+        <ProjectView project={project} related={all.filter((item) => item.slug !== project.slug).slice(0, 3)} />
+      )}
+    </DetailGate>
+  );
+}
 
-  if (loading) {
-    return (
-      <section className="section">
-        <div className="container">
-          <ContentLoading />
-        </div>
-      </section>
-    );
-  }
-
-  const project = items.find((item) => item.slug === slug);
-  if (!project) return <NotFound />;
-  const related = items.filter((item) => item.slug !== project.slug).slice(0, 2);
+function ProjectView({ project, related }: { project: Project; related: Project[] }) {
+  const { detail, cta } = usePage("projects");
+  const gallery = project.gallery.filter((image) => image !== project.image);
 
   return (
     <>
       <Seo title={project.title} description={project.description} />
-      <PageHero eyebrow={project.category} title={project.title} description={project.description} variant="project" />
+      <PageHero title={project.title} description={project.description}>
+        {project.liveUrl ? (
+          <SmartLink className="btn btn-primary" to={project.liveUrl}>
+            {detail.liveLabel} <ArrowUpRight size={18} aria-hidden="true" />
+          </SmartLink>
+        ) : null}
+        <span className="font-mono text-sm">
+          {project.category}, {project.industry}
+        </span>
+      </PageHero>
       <section className="section">
         <div className="container">
-          <div className="mb-10">
-            <img src={project.image} alt={project.title} className="card aspect-video w-full object-cover" />
-            {project.liveUrl ? (
-              <a className="btn btn-primary mt-6" href={project.liveUrl} target="_blank" rel="noreferrer">
-                Visit live site
-              </a>
-            ) : null}
-          </div>
-          <div className="grid gap-6 lg:grid-cols-3">
-            <Info title="Challenge" body={project.challenge} />
-            <Info title="Solution" body={project.solution} />
-            <div className="card p-6">
-              <h2 className="text-xl font-extrabold">Technologies</h2>
-              <div className="mt-4 flex flex-wrap gap-2">{project.technologies.map((tech) => <span className="badge" key={tech}>{tech}</span>)}</div>
+          <img
+            src={sizedImage(project.image, 1600)}
+            alt={`${project.title} homepage`}
+            width={1600}
+            height={900}
+            className="media aspect-video object-top"
+          />
+          <div className="mt-14 grid gap-12 lg:grid-cols-[1fr_1fr_0.7fr]">
+            <TextBlock title={detail.challengeTitle} body={project.challenge} />
+            <TextBlock title={detail.solutionTitle} body={project.solution} />
+            <div>
+              <h2 className="subheading">{detail.technologiesTitle}</h2>
+              <ul className="mt-4 flex flex-wrap gap-2">
+                {project.technologies.map((tech) => (
+                  <li className="tag" key={tech}>
+                    {tech}
+                  </li>
+                ))}
+              </ul>
             </div>
           </div>
         </div>
       </section>
-      <section className="section border-t border-ink">
-        <div className="container grid gap-8 lg:grid-cols-2">
-          <div>
-            <SectionHeader eyebrow="Features" title="What the system includes" />
-            <div className="grid gap-3">{project.features.map((feature) => <p className="card p-4" key={feature}>{feature}</p>)}</div>
-          </div>
-          <div>
-            <SectionHeader eyebrow="Outcomes" title="What this delivered" />
-            <div className="grid gap-3">{project.results.map((result) => <p className="card p-4" key={result}>{result}</p>)}</div>
-          </div>
+      <section className="section border-t border-line bg-surface">
+        <div className="container grid gap-14 lg:grid-cols-2 lg:gap-20">
+          <CheckList title={detail.featuresTitle} items={project.features} />
+          <CheckList title={detail.resultsTitle} items={project.results} />
         </div>
       </section>
-      <section className="section border-t border-ink">
-        <div className="container">
-          <SectionHeader eyebrow="Gallery" title="System visuals" />
-          <div className="grid gap-6 md:grid-cols-2">{project.gallery.map((image) => <img src={image} alt={`${project.title} screenshot`} className="card aspect-video w-full object-cover" key={image} loading="lazy" />)}</div>
-        </div>
-      </section>
-      {related.length > 0 && (
-        <section className="section border-t border-ink">
-          <div className="container grid gap-6 md:grid-cols-2">
-            {related.map((item) => <Link to={`/projects/${item.slug}`} className="card p-6" key={item.slug}><h2 className="text-xl font-extrabold">{item.title}</h2><p className="mt-3 text-sm leading-7 text-steel">{item.description}</p></Link>)}
+      {gallery.length ? (
+        <section className="section border-t border-line">
+          <div className="container">
+            <SectionHeader title={detail.galleryTitle} />
+            <div className="grid gap-6 md:grid-cols-2">
+              {gallery.map((image, index) => (
+                <img
+                  key={image}
+                  src={sizedImage(image, 1000)}
+                  alt={`${project.title} screen ${index + 1}`}
+                  width={1000}
+                  height={563}
+                  className="media aspect-video object-top"
+                  loading="lazy"
+                />
+              ))}
+            </div>
           </div>
         </section>
-      )}
-      <CTASection />
+      ) : null}
+      {related.length ? (
+        <section className="section border-t border-line">
+          <div className="container">
+            <SectionHeader title={detail.relatedTitle} />
+            <div className="grid gap-10 md:grid-cols-3">
+              {related.map((item) => (
+                <MediaCard
+                  key={item.slug}
+                  to={`/projects/${item.slug}`}
+                  title={item.title}
+                  description={item.description}
+                  image={item.image}
+                  meta={item.category}
+                />
+              ))}
+            </div>
+          </div>
+        </section>
+      ) : null}
+      <CTASection cta={cta} />
     </>
   );
 }
 
-function Info({ title, body }: { title: string; body: string }) {
+function TextBlock({ title, body }: { title: string; body: string }) {
   return (
-    <div className="card p-6">
-      <h2 className="text-xl font-extrabold">{title}</h2>
-      <p className="mt-3 leading-7 text-steel">{body}</p>
+    <div>
+      <h2 className="subheading">{title}</h2>
+      <p className="mt-3 leading-relaxed text-steel">{body}</p>
+    </div>
+  );
+}
+
+function CheckList({ title, items }: { title: string; items: string[] }) {
+  if (!items.length) return null;
+  return (
+    <div>
+      <h2 className="heading">{title}</h2>
+      <ul className="mt-6 border-t border-line">
+        {items.map((item) => (
+          <li key={item} className="flex gap-3 border-b border-line py-4 leading-relaxed">
+            <Check className="mt-0.5 shrink-0 text-brand" size={20} aria-hidden="true" /> {item}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

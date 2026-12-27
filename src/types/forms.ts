@@ -1,32 +1,5 @@
 export type MessageStatus = "new" | "read" | "archived";
-
-export type ContactMessage = {
-  $id: string;
-  $createdAt: string;
-  name: string;
-  email: string;
-  phone: string;
-  message: string;
-  status: MessageStatus;
-};
-
-export type QuoteRequest = {
-  $id: string;
-  $createdAt: string;
-  name: string;
-  email: string;
-  phone: string;
-  company: string;
-  services: string[];
-  projectType: string;
-  timeline: string;
-  existingUrl: string;
-  contactMethod: string;
-  projectDescription: string;
-  desiredFeatures: string;
-  additionalInfo: string;
-  status: MessageStatus;
-};
+export type FormInboxKind = "contact" | "quote";
 
 export type ContactMessageInput = {
   name: string;
@@ -41,13 +14,15 @@ export type QuoteRequestInput = {
   phone: string;
   company: string;
   services: string[];
-  projectType: string;
+  project_type: string;
   timeline: string;
-  existingUrl?: string;
-  contactMethod: string;
-  projectDescription: string;
-  desiredFeatures?: string;
-  additionalInfo?: string;
+  contact_method: string;
+  existing_url: string;
+  project_description: string;
+  desired_features: string;
+  additional_info: string;
 };
 
-export type FormInboxKind = "contact" | "quote";
+type StoredMessage = { id: string; created_at: string; status: MessageStatus };
+export type ContactMessage = StoredMessage & ContactMessageInput;
+export type QuoteRequest = StoredMessage & QuoteRequestInput;

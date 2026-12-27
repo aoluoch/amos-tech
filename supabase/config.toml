@@ -1,0 +1,11 @@
+project_id = "lxunsdgbgljukbciafhe"
+
+# Both functions are public by design and do their own validation.
+[functions.contentful]
+verify_jwt = false
+
+[functions.submit-form]
+verify_jwt = false
+
+[functions.request-password-reset]
+verify_jwt = false
