@@ -24,7 +24,7 @@ export const defaultContent = {
       { label: "Contact", link: "/contact" }
     ],
     navButton: { label: "Request a quote", link: "/request-quote" },
-    contactEmail: "aoluoch271@gmail.com",
+    contactEmail: "info@amostech.tech",
     contactPhone: "+254704104111",
     socialLinks: [
       { label: "LinkedIn", link: "" },
