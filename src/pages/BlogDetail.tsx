@@ -1,75 +1,74 @@
-import { Link, useParams } from "react-router-dom";
-import { ContentLoading, CTASection } from "../components/ui/Cards";
+import { DetailGate } from "../components/ui/DetailGate";
 import { PageHero } from "../components/ui/PageHero";
+import { CTASection, MediaCard, SectionHeader } from "../components/ui/Sections";
 import { Seo } from "../components/ui/Seo";
-import { useContentfulList } from "../hooks/useContentfulList";
+import { usePage } from "../content/ContentProvider";
 import { contentful } from "../lib/contentful";
-import { NotFound } from "./NotFound";
+import { formatDate } from "../lib/dates";
+import { sizedImage } from "../lib/url";
+import type { BlogPost } from "../types/content";
 
 export function BlogDetail() {
-  const { slug } = useParams();
-  const { items: posts, loading } = useContentfulList(contentful.blogPosts);
+  return (
+    <DetailGate loader={contentful.blogPosts}>
+      {(post, all) => (
+        <PostView
+          post={post}
+          related={all.filter((item) => item.slug !== post.slug && item.category === post.category).slice(0, 2)}
+        />
+      )}
+    </DetailGate>
+  );
+}
 
-  if (loading) {
-    return (
-      <section className="section">
-        <div className="container">
-          <ContentLoading />
-        </div>
-      </section>
-    );
-  }
-
-  const post = posts.find((item) => item.slug === slug);
-  if (!post) return <NotFound />;
-  const related = posts.filter((item) => item.slug !== post.slug && item.category === post.category).slice(0, 2);
+function PostView({ post, related }: { post: BlogPost; related: BlogPost[] }) {
+  const { relatedTitle, cta } = usePage("blog");
 
   return (
     <>
       <Seo title={post.title} description={post.excerpt} />
       <article>
-        <PageHero
-          eyebrow={post.category}
-          title={post.title}
-          description={post.excerpt}
-          cta={false}
-          variant="post"
-          actions={
-            <>
-              <Link to="/blog" className="badge">
-                Blog
-              </Link>
-              <p className="font-mono text-sm text-steel">
-                {post.author} • {post.publishedAt} • {post.readingTime}
-              </p>
-            </>
-          }
-        />
+        <PageHero title={post.title} description={post.excerpt}>
+          <p className="font-mono text-sm">
+            {post.author}, {formatDate(post.publishedAt)}, {post.readingTime}
+          </p>
+        </PageHero>
         <div className="section">
-          <div className="container max-w-4xl">
-            <img src={post.image} alt="" className="card mb-10 aspect-video w-full object-cover" />
-            <div className="article-content text-lg">
-              {post.content.split("\n").map((paragraph) => <p key={paragraph}>{paragraph}</p>)}
+          <div className="container max-w-3xl">
+            <img src={sizedImage(post.image, 1400)} alt="" width={1400} height={788} className="media mb-12 aspect-video" />
+            <div className="grid gap-6 text-lg leading-[1.75]">
+              {post.content
+                .split("\n")
+                .filter((paragraph) => paragraph.trim())
+                .map((paragraph, index) => (
+                  <p key={index}>{paragraph}</p>
+                ))}
             </div>
-            <div className="mt-8 flex flex-wrap gap-2">
-              {post.tags.map((tag) => <span className="badge" key={tag}>{tag}</span>)}
-            </div>
+            {post.tags.length ? (
+              <ul className="mt-12 flex flex-wrap gap-2" aria-label="Tags">
+                {post.tags.map((tag) => (
+                  <li className="tag" key={tag}>
+                    {tag}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
           </div>
         </div>
       </article>
-      {related.length > 0 && (
-        <section className="section border-t border-ink">
-          <div className="container grid gap-6 md:grid-cols-2">
-            {related.map((item) => (
-              <Link to={`/blog/${item.slug}`} className="card p-6" key={item.slug}>
-                <h2 className="text-xl font-extrabold">{item.title}</h2>
-                <p className="mt-3 text-sm leading-7 text-steel">{item.excerpt}</p>
-              </Link>
-            ))}
+      {related.length ? (
+        <section className="section border-t border-line">
+          <div className="container">
+            <SectionHeader title={relatedTitle} />
+            <div className="grid gap-10 md:grid-cols-2">
+              {related.map((item) => (
+                <MediaCard key={item.slug} to={`/blog/${item.slug}`} title={item.title} description={item.excerpt} image={item.image} />
+              ))}
+            </div>
           </div>
         </section>
-      )}
-      <CTASection />
+      ) : null}
+      <CTASection cta={cta} />
     </>
   );
 }

@@ -1,50 +1,61 @@
 import { Calendar, MapPin } from "lucide-react";
-import { Link, useParams } from "react-router-dom";
-import { ContentLoading, CTASection } from "../components/ui/Cards";
+import { DetailGate } from "../components/ui/DetailGate";
 import { PageHero } from "../components/ui/PageHero";
+import { CTASection } from "../components/ui/Sections";
 import { Seo } from "../components/ui/Seo";
-import { useContentfulList } from "../hooks/useContentfulList";
+import { SmartLink } from "../components/ui/SmartLink";
+import { usePage } from "../content/ContentProvider";
 import { contentful } from "../lib/contentful";
-import { NotFound } from "./NotFound";
+import { formatDate, isPastEvent } from "../lib/dates";
+import { sizedImage } from "../lib/url";
+import type { Event } from "../types/content";
 
 export function EventDetail() {
-  const { slug } = useParams();
-  const { items, loading } = useContentfulList(contentful.events);
+  return <DetailGate loader={contentful.events}>{(event) => <EventView event={event} />}</DetailGate>;
+}
 
-  if (loading) {
-    return (
-      <section className="section">
-        <div className="container">
-          <ContentLoading />
-        </div>
-      </section>
-    );
-  }
-
-  const event = items.find((item) => item.slug === slug);
-  if (!event) return <NotFound />;
+function EventView({ event }: { event: Event }) {
+  const { detail, cta, pastTitle } = usePage("events");
+  const past = isPastEvent(event);
 
   return (
     <>
       <Seo title={event.title} description={event.description} />
-      <PageHero eyebrow={event.category} title={event.title} description={event.description} variant="event" />
+      <PageHero title={event.title} description={event.description}>
+        {past ? (
+          <span className="tag">{pastTitle}</span>
+        ) : (
+          <SmartLink to={detail.registerLink} className="btn btn-primary">
+            {detail.registerLabel}
+          </SmartLink>
+        )}
+      </PageHero>
       <section className="section">
-        <div className="container grid gap-8 lg:grid-cols-[0.8fr_1.2fr]">
-          <div className="card p-6">
-            <p className="flex items-center gap-3 font-bold"><Calendar className="text-brand" /> {event.date} {event.time && `• ${event.time}`}</p>
-            <p className="mt-4 flex items-center gap-3 font-bold"><MapPin className="text-brand" /> {event.location ?? "Online"}</p>
-            <span className="badge mt-6">{event.status}</span>
-            <Link to="/request-quote" className="btn btn-primary mt-8 w-full">Register Interest</Link>
+        <div className="container grid gap-12 lg:grid-cols-2 lg:gap-16">
+          <div>
+            <img src={sizedImage(event.image, 1200)} alt="" width={1200} height={750} className="media aspect-[16/10]" />
+            <p className="mt-6 flex items-center gap-3 text-lg">
+              <Calendar className="text-brand" size={22} aria-hidden="true" />
+              {formatDate(event.date)}
+              {event.time ? `, ${event.time}` : ""}
+            </p>
+            <p className="mt-3 flex items-center gap-3 text-lg">
+              <MapPin className="text-brand" size={22} aria-hidden="true" /> {event.location ?? "Online"}
+            </p>
           </div>
           <div>
-            <h2 className="heading">Agenda</h2>
-            <div className="mt-6 grid gap-3">
-              {event.agenda.map((item) => <p className="card p-5" key={item}>{item}</p>)}
-            </div>
+            <h2 className="heading">{detail.agendaTitle}</h2>
+            <ul className="mt-6 border-t border-line">
+              {event.agenda.map((item) => (
+                <li className="border-b border-line py-4 text-lg" key={item}>
+                  {item}
+                </li>
+              ))}
+            </ul>
           </div>
         </div>
       </section>
-      <CTASection />
+      <CTASection cta={cta} />
     </>
   );
 }
